@@ -32,6 +32,7 @@ public class SansMod {
     @EventHandler
     public void init(FMLInitializationEvent event) {
         System.out.println("[SansMod] Initialized successfully!");
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new com.sansmod.network.TelekinesisStunHandler());
 
         if (event.getSide().isClient()) {
             com.sansmod.client.KeyInputHandler.register();
