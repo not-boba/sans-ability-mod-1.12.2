@@ -14,7 +14,8 @@ public class PacketTelekinesis implements IMessage {
     private int targetId;
     private boolean push;
 
-    public PacketTelekinesis() {}
+    public PacketTelekinesis() {
+    }
 
     public PacketTelekinesis(int targetId, boolean push) {
         this.targetId = targetId;
@@ -23,8 +24,8 @@ public class PacketTelekinesis implements IMessage {
 
     @Override
     public void fromBytes(ByteBuf buf) {
-        this.targetId = buf.readInt();
-        this.push = buf.readBoolean();
+        targetId = buf.readInt();
+        push = buf.readBoolean();
     }
 
     @Override
@@ -36,29 +37,56 @@ public class PacketTelekinesis implements IMessage {
     public static class Handler implements IMessageHandler<PacketTelekinesis, IMessage> {
         @Override
         public IMessage onMessage(PacketTelekinesis message, MessageContext ctx) {
-            EntityPlayerMP player = ctx.getServerHandler().player;
-            if (player == null) return null;
+            final EntityPlayerMP player = ctx.getServerHandler().player;
+            if (player == null) {
+                return null;
+            }
 
             player.getServerWorld().addScheduledTask(() -> {
                 Entity target = player.getServerWorld().getEntityByID(message.targetId);
-                if (target instanceof EntityLivingBase && player.getDistanceSq(target) <= 900.0D) {
-                    Vec3d look = player.getLookVec();
-                    double mult = message.push ? 0.6D : -0.6D;
 
-                    // Используем addVelocity — он корректно суммирует импульс
-                    target.addVelocity(look.x * mult, 0.35D, look.z * mult);
-
-                    target.isAirBorne = true;
-                    target.velocityChanged = true;
-
-                    // КРИТИЧЕСКИ ВАЖНО: Принудительно отправляем клиентам пакет изменения скорости сущности,
-                    // чтобы сервер сообщил клиенту: "эй, этот моб полетел!"
-                    player.getServerWorld().getMinecraftServer().getPlayerList()
-                            .sendToAllNearExcept(player, target.posX, target.posY, target.posZ, 64.0D, 
-                                    player.getServerWorld().provider.getDimension(), 
-                                    new SPacketEntityVelocity(target));
+                // Only affect living entities in the same server world and within range.
+                if (!(target instanceof EntityLivingBase)
+                        || !target.isEntityAlive()
+                        || player.getDistanceSq(target) > 900.0D) {
+                    return;
                 }
+
+                // Direction from player to target.
+                Vec3d direction = new Vec3d(
+                        target.posX - player.posX,
+                        0.0D,
+                        target.posZ - player.posZ
+                );
+
+                if (direction.lengthSquared() < 1.0E-6D) {
+                    direction = new Vec3d(player.getLookVec().x, 0.0D, player.getLookVec().z);
+                }
+                if (direction.lengthSquared() < 1.0E-6D) {
+                    return;
+                }
+
+                direction = direction.normalize();
+
+                // Push: away from player. Pull: toward player.
+                double sign = message.push ? 1.0D : -1.0D;
+                double horizontalSpeed = 0.55D;
+                double verticalSpeed = message.push ? 0.18D : 0.08D;
+
+                target.motionX += direction.x * horizontalSpeed * sign;
+                target.motionZ += direction.z * horizontalSpeed * sign;
+                target.motionY += verticalSpeed;
+                target.velocityChanged = true;
+                target.isAirBorne = true;
+
+                // Synchronize the new motion with tracking clients.
+                SPacketEntityVelocity velocityPacket = new SPacketEntityVelocity(target);
+                player.getServerWorld().getMinecraftServer().getPlayerList()
+                        .sendToAllNearExcept(player, target.posX, target.posY, target.posZ,
+                                64.0D, player.dimension, velocityPacket);
+                player.connection.sendPacket(velocityPacket);
             });
+
             return null;
         }
     }
