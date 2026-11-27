@@ -8,27 +8,32 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 
 public class TelekinesisOverlay extends Gui {
 
-    // Указываем путь к твоей текстуре синей души
-    private static final ResourceLocation TELEKINESIS_ICON = new ResourceLocation("sansmod", "textures/gui/telekinesis.png");
+    // Actual file: assets/sansmod/textures/items/gui/telecinesis.png
+    private static final ResourceLocation TELEKINESIS_ICON =
+            new ResourceLocation("sansmod", "textures/items/gui/telecinesis.png");
 
     @SubscribeEvent
     public void onRenderOverlay(RenderGameOverlayEvent.Post event) {
-        if (event.getType() != RenderGameOverlayEvent.ElementType.ALL) return;
+        if (event.getType() != RenderGameOverlayEvent.ElementType.ALL) {
+            return;
+        }
 
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc.player == null) return;
+        if (mc.player == null || KeyInputHandler.telekinesisTarget == null) {
+            return;
+        }
 
-        // Показываем иконку в углу экрана, когда моб захвачен телекинезом
-        if (KeyInputHandler.telekinesisTarget != null) {
-            mc.getTextureManager().bindTexture(TELEKINESIS_ICON);
+        mc.getTextureManager().bindTexture(TELEKINESIS_ICON);
+        GlStateManagerHelper.resetColor();
+        drawModalRectWithCustomSizedTexture(10, 10, 0, 0, 32, 32, 256, 256);
+    }
 
-            int x = 10; // Отступ слева (пиксели)
-            int y = 10; // Отступ сверху (пиксели)
-            int width = 32;  // Размер иконки на экране
-            int height = 32;
-
-            // Рендерим иконку
-            drawModalRectWithCustomSizedTexture(x, y, 0, 0, width, height, width, height);
+    /**
+     * Keep the overlay white even if another GUI renderer changed the GL color.
+     */
+    private static class GlStateManagerHelper {
+        private static void resetColor() {
+            net.minecraft.client.renderer.GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         }
     }
 }

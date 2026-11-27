@@ -3,49 +3,46 @@ package com.sansmod.client;
 import com.sansmod.network.PacketHandler;
 import com.sansmod.network.PacketTelekinesis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
-import org.lwjgl.input.Mouse;
+import org.lwjgl.input.Keyboard;
 
+/**
+ * Sends telekinesis input to the server for the target selected with C.
+ * W pushes the target away; S pulls it toward the player.
+ */
 public class TelekinesisHandler {
-    private static Entity lockedTarget = null;
-    private static boolean wasRMouseDown = false;
 
     @SubscribeEvent
-    public static void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.START) return;
-        Minecraft mc = Minecraft.getMinecraft();
-        if (mc.player == null || mc.world == null) return;
-
-        // Проверяем нажатие ПКМ (кнопка 1) для захвата цели
-        boolean rMouseDown = Mouse.isButtonDown(1);
-        if (rMouseDown && !wasRMouseDown) {
-            RayTraceResult ray = mc.objectMouseOver;
-            if (ray != null && ray.typeOfHit == RayTraceResult.Type.ENTITY) {
-                lockedTarget = ray.entityHit;
-                System.out.println("[SansMod] ЗАХВАЧЕН МОБ: " + lockedTarget.getName());
-            }
+    public void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
         }
-        wasRMouseDown = rMouseDown;
 
-        // Если цель захвачена и жива
-        if (lockedTarget != null) {
-            if (!lockedTarget.isEntityAlive() || mc.player.getDistanceSq(lockedTarget) > 900.0D) {
-                lockedTarget = null;
-                System.out.println("[SansMod] Цель потеряна.");
-                return;
-            }
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.player == null || mc.world == null || mc.isGamePaused()) {
+            return;
+        }
 
-            // ПКМ зажата — притягиваем к себе (push = false)
-            if (Mouse.isButtonDown(1)) {
-                PacketHandler.INSTANCE.sendToServer(new PacketTelekinesis(lockedTarget.getEntityId(), false));
-            }
-            // ЛКМ зажата (кнопка 0) — отталкиваем от себя (push = true)
-            else if (Mouse.isButtonDown(0)) {
-                PacketHandler.INSTANCE.sendToServer(new PacketTelekinesis(lockedTarget.getEntityId(), true));
-            }
+        EntityLivingBase target = KeyInputHandler.telekinesisTarget;
+        if (target == null) {
+            return;
+        }
+
+        if (target.world != mc.world || !target.isEntityAlive()
+                || mc.player.getDistanceSq(target) > 900.0D) {
+            KeyInputHandler.telekinesisTarget = null;
+            return;
+        }
+
+        // These are the controls already shown to the player in KeyInputHandler.
+        if (Keyboard.isKeyDown(Keyboard.KEY_W)) {
+            PacketHandler.INSTANCE.sendToServer(
+                    new PacketTelekinesis(target.getEntityId(), true));
+        } else if (Keyboard.isKeyDown(Keyboard.KEY_S)) {
+            PacketHandler.INSTANCE.sendToServer(
+                    new PacketTelekinesis(target.getEntityId(), false));
         }
     }
 }
