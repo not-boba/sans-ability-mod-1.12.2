@@ -14,8 +14,7 @@ public class PacketTelekinesis implements IMessage {
     private int targetId;
     private boolean push;
 
-    public PacketTelekinesis() {
-    }
+    public PacketTelekinesis() {}
 
     public PacketTelekinesis(int targetId, boolean push) {
         this.targetId = targetId;
@@ -38,55 +37,45 @@ public class PacketTelekinesis implements IMessage {
         @Override
         public IMessage onMessage(PacketTelekinesis message, MessageContext ctx) {
             final EntityPlayerMP player = ctx.getServerHandler().player;
-            if (player == null) {
-                return null;
-            }
+            if (player == null) return null;
 
             player.getServerWorld().addScheduledTask(() -> {
-                Entity target = player.getServerWorld().getEntityByID(message.targetId);
-
-                // Only affect living entities in the same server world and within range.
-                if (!(target instanceof EntityLivingBase)
-                        || !target.isEntityAlive()
-                        || player.getDistanceSq(target) > 900.0D) {
+                Entity entity = player.getServerWorld().getEntityByID(message.targetId);
+                if (!(entity instanceof EntityLivingBase) || !entity.isEntityAlive()
+                        || player.getDistanceSq(entity) > 225.0D) {
                     return;
                 }
 
-                // Direction from player to target.
+                EntityLivingBase target = (EntityLivingBase) entity;
                 Vec3d direction = new Vec3d(
-                        target.posX - player.posX,
-                        0.0D,
-                        target.posZ - player.posZ
-                );
+                        target.posX - player.posX, 0.0D, target.posZ - player.posZ);
 
                 if (direction.lengthSquared() < 1.0E-6D) {
-                    direction = new Vec3d(player.getLookVec().x, 0.0D, player.getLookVec().z);
+                    Vec3d look = player.getLookVec();
+                    direction = new Vec3d(look.x, 0.0D, look.z);
                 }
-                if (direction.lengthSquared() < 1.0E-6D) {
-                    return;
-                }
-
+                if (direction.lengthSquared() < 1.0E-6D) return;
                 direction = direction.normalize();
 
-                // Push: away from player. Pull: toward player.
-                double sign = message.push ? 1.0D : -1.0D;
-                double horizontalSpeed = 0.55D;
-                double verticalSpeed = message.push ? 0.18D : 0.08D;
+                // Small, single impulse. No repeated packets and no large upward launch.
+                if (message.push) {
+                    target.motionX += direction.x * 0.38D;
+                    target.motionZ += direction.z * 0.38D;
+                    target.motionY += 0.06D;
+                } else {
+                    target.motionX -= direction.x * 0.28D;
+                    target.motionZ -= direction.z * 0.28D;
+                    target.motionY += 0.04D;
+                    TelekinesisStunHandler.stun(target, 30);
+                }
 
-                target.motionX += direction.x * horizontalSpeed * sign;
-                target.motionZ += direction.z * horizontalSpeed * sign;
-                target.motionY += verticalSpeed;
                 target.velocityChanged = true;
                 target.isAirBorne = true;
-
-                // Synchronize the new motion with tracking clients.
-                SPacketEntityVelocity velocityPacket = new SPacketEntityVelocity(target);
+                SPacketEntityVelocity velocity = new SPacketEntityVelocity(target);
                 player.getServerWorld().getMinecraftServer().getPlayerList()
-                        .sendToAllNearExcept(player, target.posX, target.posY, target.posZ,
-                                64.0D, player.dimension, velocityPacket);
-                player.connection.sendPacket(velocityPacket);
+                        .sendToAllTrackingEntity(target, velocity);
+                player.connection.sendPacket(velocity);
             });
-
             return null;
         }
     }
