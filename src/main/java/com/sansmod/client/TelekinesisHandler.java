@@ -66,7 +66,7 @@ public class TelekinesisHandler {
         target.setGlowing(true);
 
         // A client-only scoreboard team colors the outline blue for the controller.
-        String teamName = "sansmod_telekinesis";
+        String teamName = "sans_telekin";
         ScorePlayerTeam team = mc.world.getScoreboard().getTeam(teamName);
         if (team == null) team = mc.world.getScoreboard().createTeam(teamName);
         team.setColor(TextFormatting.BLUE);
@@ -77,7 +77,7 @@ public class TelekinesisHandler {
         if (glowingTarget != null) {
             glowingTarget.setGlowing(false);
             if (mc.world != null) {
-                ScorePlayerTeam team = mc.world.getScoreboard().getTeam("sansmod_telekinesis");
+                ScorePlayerTeam team = mc.world.getScoreboard().getTeam("sans_telekin");
                 if (team != null) {
                     mc.world.getScoreboard().removePlayerFromTeam(
                             glowingTarget.getCachedUniqueIdString(), team);
