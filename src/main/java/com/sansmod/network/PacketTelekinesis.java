@@ -68,23 +68,23 @@ public class PacketTelekinesis implements IMessage {
 
                 direction = direction.normalize();
 
-                // Push: away from player. Pull: toward player.
-                double sign = message.push ? 1.0D : -1.0D;
-                double horizontalSpeed = 0.55D;
-                double verticalSpeed = message.push ? 0.18D : 0.08D;
+                if (message.push) {
+                    // Strong one-shot push away from the caster.
+                    target.motionX += direction.x * 1.05D;
+                    target.motionZ += direction.z * 1.05D;
+                    target.motionY += 0.28D;
+                    target.velocityChanged = true;
+                    target.isAirBorne = true;
 
-                target.motionX += direction.x * horizontalSpeed * sign;
-                target.motionZ += direction.z * horizontalSpeed * sign;
-                target.motionY += verticalSpeed;
-                target.velocityChanged = true;
-                target.isAirBorne = true;
-
-                // Synchronize the new motion with tracking clients.
-                SPacketEntityVelocity velocityPacket = new SPacketEntityVelocity(target);
-                player.getServerWorld().getMinecraftServer().getPlayerList()
-                        .sendToAllNearExcept(player, target.posX, target.posY, target.posZ,
-                                64.0D, player.dimension, velocityPacket);
-                player.connection.sendPacket(velocityPacket);
+                    SPacketEntityVelocity velocityPacket = new SPacketEntityVelocity(target);
+                    player.getServerWorld().getMinecraftServer().getPlayerList()
+                            .sendToAllNearExcept(player, target.posX, target.posY, target.posZ,
+                                    64.0D, player.dimension, velocityPacket);
+                    player.connection.sendPacket(velocityPacket);
+                } else {
+                    // Pull continuously for a short moment, then immobilize for 1.5 seconds.
+                    TelekinesisStunHandler.startPull((EntityLivingBase) target, player, 10, 30);
+                }
             });
 
             return null;
